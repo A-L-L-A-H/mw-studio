@@ -1,6 +1,6 @@
 name: CI
 
-"on":
+on:
   push:
     branches: [main]
   pull_request:
@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   commitlint:
-    name: commitlint
-    runs-on: ubuntu-latest
+    name: Commitlint
+    runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -27,22 +27,22 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: 24
+          node-version: 26
       - name: Install commitlint
         run: npm install -g @commitlint/cli @commitlint/config-conventional
       - name: Run commitlint
         run: npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
 
   verify:
-    name: verify
-    runs-on: ubuntu-latest
+    name: Verify
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version-file: pyproject.toml
           cache: pip
@@ -67,11 +67,10 @@ jobs:
 
       - name: Observability endpoints
         run: |
-          grep -R --include='*.py' -E '/health|/metrics' src || echo "No /health or /metrics in service source"
 
   security:
-    name: security
-    runs-on: ubuntu-latest
+    name: Security
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -80,12 +79,14 @@ jobs:
 
       - name: gitleaks
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        with:
+          version: 8.30.1
         env:
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version-file: pyproject.toml
 
