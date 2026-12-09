@@ -6,6 +6,7 @@ Enforces CAN-0011 aniconic visual guard and local-first execution (zero unguarde
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -31,6 +32,20 @@ _INLINE_MD_RE = re.compile(r"(\*\*|__|`|~~)")
 _MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 _REMOTE_URI_RE = re.compile(r"^(https?|ftp|s3|gs|rtmp|rtsp|ws|wss)://", re.IGNORECASE)
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_CLOSING_LINE_ENV_VAR = "MW_STUDIO_CLOSING_LINE"
+_DEFAULT_CLOSING_LINE = "Local-First Sovereign Studio · CAN-0011 Verified"
+
+
+def _resolve_closing_line(configured: str | None = None) -> str:
+    """Resolve tenant-configurable closing line from spec, env var, or neutral default."""
+    if configured is not None:
+        cleaned = configured.strip()
+        if cleaned:
+            return cleaned
+    env_value = os.environ.get(_CLOSING_LINE_ENV_VAR, "").strip()
+    if env_value:
+        return env_value
+    return _DEFAULT_CLOSING_LINE
 
 
 class RemoteLeakGuardError(PermissionError):
@@ -113,6 +128,7 @@ class ReelCompileSpec:
     output_video_path: str = "local://reel-9x16.mp4"
     subtitle_output_path: str = "local://reel-9x16.srt"
     watermark_text: str = "MoonWitness · CAN-0011"
+    closing_line: str | None = None
     allow_remote: bool = False
     execute_ffmpeg: bool = False
     ffmpeg_bin: str = "ffmpeg"
@@ -248,6 +264,11 @@ def _coerce_compile_spec(spec: ReelCompileSpec | Mapping[str, Any]) -> ReelCompi
         or "local://reel-9x16.srt",
         watermark_text=str(spec.get("watermark_text", "MoonWitness · CAN-0011")).strip()
         or "MoonWitness · CAN-0011",
+        closing_line=(
+            str(spec["closing_line"]).strip() or None
+            if spec.get("closing_line") is not None
+            else None
+        ),
         allow_remote=bool(spec.get("allow_remote", False)),
         execute_ffmpeg=bool(spec.get("execute_ffmpeg", False)),
         ffmpeg_bin=str(spec.get("ffmpeg_bin", "ffmpeg")).strip() or "ffmpeg",
@@ -385,6 +406,7 @@ def parse_markdown_storyboard(
             else narration[:107].rstrip(" ,;:") + "..."
         )
         visual_cue = f"9:16 aniconic geometric frame #{idx:02d} ({heading})"
+        closing_line = _resolve_closing_line(resolved.closing_line)
         poster_svg = render_god_promise_svg(
             {
                 "title": doc_title[:36].upper(),
@@ -392,7 +414,7 @@ def parse_markdown_storyboard(
                 "corpus_ref": resolved.corpus_ref,
                 "translation": narration,
                 "reflection": f"{heading} — {caption}",
-                "closing_dua": "Bismillah · Local-First Sovereign Studio · CAN-0011 Verified",
+                "closing_dua": closing_line,
                 "width": resolved.width,
                 "height": resolved.height,
             }
